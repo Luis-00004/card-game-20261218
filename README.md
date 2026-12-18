@@ -6,6 +6,8 @@
 
 **Steal the suit. Wear the mask. Empty the vault.**
 
+Entered in the make.fun [Best Card Game](https://make.fun/bounty/best-card-game-20261218-0000) bounty.
+
 Suit Thief is a steal-draft card duel against the Vault Keeper. There is no
 mana and no hand of your own to build in private — every turn starts by taking
 a card *away from your opponent*.
