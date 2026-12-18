@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suit Thief — steal the suit, wear the mask</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --ink:#f6ecd7; --dim:#cbbd9d; --gold:#f2c14e; --panel:#122b33; --panel2:#0c1f27;
+    --keys:#e8a91c; --masks:#9b5de5; --coins:#12b5a5; --daggers:#e63950;
+  }
+  html,body{height:100%}
+  body{
+    font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif; color:var(--ink); overflow:hidden;
+    background:
+      radial-gradient(900px 500px at 50% -10%, #1d4a55 0%, transparent 60%),
+      radial-gradient(700px 500px at 85% 110%, #3a2350 0%, transparent 55%),
+      linear-gradient(160deg,#0a1a22,#07131a 70%);
+  }
+  #app{height:100vh; max-width:1280px; margin:0 auto; padding:10px 18px; display:flex; flex-direction:column}
+  /* ---------- top bar ---------- */
+  #topbar{display:flex; align-items:center; gap:16px}
+  #logo{font-size:30px; font-weight:900; letter-spacing:2px; color:var(--gold); text-shadow:0 2px 0 #6b4a00}
+  #logo span{color:var(--ink)}
+  .fighter{flex:1; background:var(--panel); border:2px solid #2a4d59; border-radius:12px; padding:6px 14px}
+  .fighter .name{font-weight:900; letter-spacing:1px; font-size:15px; display:flex; justify-content:space-between}
+  .fighter .name b{font-size:19px}
+  .bar{position:relative; height:16px; background:#05100f; border-radius:8px; overflow:hidden; margin-top:3px; border:1px solid #000}
+  .bar .fill{position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,#37d67a,#8be04e); transition:width .45s}
+  .bar .proj{position:absolute; top:0; bottom:0; background:repeating-linear-gradient(45deg,#ffdf6b 0 6px,#e63950 6px 12px); opacity:.95; transition:all .3s}
+  .fighter.keeper .fill{background:linear-gradient(90deg,#e63950,#f2842c)}
+  .sub{font-size:12.5px; color:var(--dim); margin-top:2px; min-height:16px}
+  .sub b{color:var(--gold)}
+  /* ---------- steal banner ---------- */
+  #stealBanner{
+    margin-top:8px; text-align:center; font-size:34px; font-weight:900; letter-spacing:3px;
+    color:#1a1200; background:linear-gradient(90deg,#f2c14e,#ffe08a,#f2c14e);
+    border-radius:12px; padding:4px 0 6px; box-shadow:0 0 24px #f2c14e66;
+  }
+  #stealBanner small{display:block; font-size:14px; letter-spacing:1px; font-weight:700}
+  #stealBanner.done{background:linear-gradient(90deg,#234b57,#2e6374,#234b57); color:var(--ink); box-shadow:none; font-size:22px}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+  .pulsing{animation:pulse 1s infinite}
+  /* ---------- rows ---------- */
+  .rowLabel{font-size:13px; font-weight:900; letter-spacing:2px; color:var(--dim); margin:6px 2px 2px}
+  .rowLabel b{color:var(--gold)}
+  .cards{display:flex; gap:14px; justify-content:center; align-items:stretch; margin-top:10px}
+  .card{
+    position:relative; width:132px; height:164px; display:flex; flex-direction:column; border-radius:14px; cursor:pointer; flex:none;
+    background:linear-gradient(165deg,#fff8e6,#f3e3bd); color:#22202a; border:4px solid #8a7a52;
+    box-shadow:0 6px 14px #0009; padding:8px 10px; text-align:left; font:inherit;
+    transition:transform .15s, box-shadow .15s;
+  }
+  .card:hover{transform:translateY(-6px)}
+  .card .val{font-size:44px; font-weight:900; line-height:1}
+  .card .suitName{font-size:16px; font-weight:900; letter-spacing:1px; text-transform:uppercase}
+  .card .icon{position:absolute; right:8px; top:8px; width:44px; height:44px}
+  .card .effect{margin-top:auto; font-size:14.5px; font-weight:800; line-height:1.25; padding-bottom:20px}
+  .card .keyHint{position:absolute; left:10px; bottom:7px; font-size:11.5px; color:#6d6248; font-weight:700}
+  .card .badge{
+    position:absolute; right:-8px; bottom:12px; transform:rotate(-6deg);
+    background:#e63950; color:#fff; font-weight:900; font-size:15px; padding:3px 9px;
+    border-radius:8px; border:2px solid #fff; box-shadow:0 3px 8px #000a; white-space:nowrap;
+  }
+  .card .badge.set{background:#7b2fbf; bottom:auto; top:-12px}
+  .card .badge.locked{background:#44586b; font-size:12px}
+  .card.Keys{border-color:var(--keys)} .card.Keys .val,.card.Keys .suitName{color:#a86e00}
+  .card.Masks{border-color:var(--masks)} .card.Masks .val,.card.Masks .suitName{color:#6d28b8}
+  .card.Coins{border-color:var(--coins)} .card.Coins .val,.card.Coins .suitName{color:#067a6e}
+  .card.Daggers{border-color:var(--daggers)} .card.Daggers .val,.card.Daggers .suitName{color:#b3122f}
+  .card.stealable{box-shadow:0 0 0 3px var(--gold),0 0 26px #f2c14ecc}
+  .card.masked{box-shadow:0 0 0 4px #ffdf6b,0 0 30px #ffdf6bee; transform:translateY(-8px)}
+  .card.selected{outline:4px solid #37d67a; transform:translateY(-12px)}
+  .card.lockedCard{filter:saturate(.55) brightness(.92); cursor:default}
+  .card.back{
+    background:repeating-linear-gradient(45deg,#173d4a 0 10px,#102c37 10px 20px);
+    border-color:#2a4d59; color:var(--gold); display:flex; align-items:center; justify-content:center;
+    font-size:40px; cursor:default; width:92px; height:128px;
+  }
+  .card.back:hover{transform:none}
+  /* ---------- middle: mask + arrow ---------- */
+  #mid{display:flex; align-items:center; gap:18px; margin-top:4px}
+  #keeperHand{display:flex; gap:8px; align-items:center}
+  #maskBox{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:16px;
+    background:var(--panel2); border:3px dashed #5b7d8c; border-radius:16px; padding:6px 18px; min-height:96px;
+  }
+  #maskBox .bigIcon{width:76px; height:76px; flex:none}
+  #maskText{font-size:27px; font-weight:900; letter-spacing:1px; line-height:1.2}
+  #maskText small{display:block; font-size:16px; color:var(--gold); letter-spacing:0}
+  #arrow{font-size:44px; color:var(--gold); font-weight:900; text-align:center; line-height:.9}
+  #arrow small{display:block; font-size:11px; letter-spacing:1px; color:var(--dim)}
+  #log{width:300px; font-size:13.5px; color:var(--dim); line-height:1.45; min-height:64px}
+  #log b{color:var(--ink)}
+  /* ---------- bottom ---------- */
+  #bottomBar{display:flex; align-items:center; gap:14px; margin-top:6px}
+  #phaseText{flex:1; font-size:18px; font-weight:800}
+  #phaseText b{color:var(--gold)}
+  button.act{
+    font:inherit; font-weight:900; font-size:18px; letter-spacing:1px; cursor:pointer;
+    background:linear-gradient(180deg,#ffd968,#f2a81c); color:#241a00; border:0; border-radius:12px;
+    padding:12px 26px; box-shadow:0 4px 0 #8a5c00;
+  }
+  button.act:disabled{filter:grayscale(.8) brightness(.6); cursor:default}
+  button.ghost{background:#234b57; color:var(--ink); box-shadow:0 4px 0 #0c1f27}
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(800px 500px at 50% 30%,#1d4a55cc,#07131ae8); text-align:center; padding:30px; z-index:5;
+  }
+  .overlay h1{font-size:84px; letter-spacing:4px; color:var(--gold); text-shadow:0 4px 0 #6b4a00,0 10px 30px #000}
+  .overlay h1 span{color:var(--ink)}
+  .overlay h2{font-size:64px; letter-spacing:3px}
+  .tagline{font-size:22px; color:var(--dim); margin:6px 0 20px}
+  .rules{font-size:21px; line-height:1.65; background:#0c1f27cc; border:2px solid #2a4d59; border-radius:16px; padding:16px 34px; text-align:left}
+  .rules b{color:var(--gold)}
+  .suitChips{display:flex; gap:12px; margin:18px 0 4px}
+  .chip{display:flex; align-items:center; gap:8px; background:#122b33; border-radius:999px; padding:6px 16px 6px 8px; font-weight:900; font-size:16px}
+  .chip svg{width:30px;height:30px}
+  .diffRow{display:flex; gap:14px; margin-top:22px}
+  .diffRow button{font:inherit; cursor:pointer; border-radius:14px; border:3px solid #2a4d59; background:#122b33; color:var(--ink); padding:12px 26px; font-size:19px; font-weight:900}
+  .diffRow button small{display:block; font-size:13px; color:var(--dim); font-weight:700; margin-top:3px}
+  .diffRow button:hover{border-color:var(--gold)}
+  .hidden{display:none !important}
+  @keyframes pop{0%{transform:scale(.6) rotate(-4deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+  .pop{animation:pop .35s}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .floaty{animation:floaty 2.4s infinite}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="logo">SUIT <span>THIEF</span></div>
+    <div class="fighter keeper">
+      <div class="name"><span>VAULT KEEPER</span><b id="keeperHpText">34 / 34 HP</b></div>
+      <div class="bar"><div class="fill" id="keeperFill"></div><div class="proj hidden" id="keeperProj"></div></div>
+      <div class="sub" id="keeperSub">Shield 0</div>
+    </div>
+    <div class="fighter">
+      <div class="name"><span>YOU — THE THIEF</span><b id="playerHpText">30 / 30 HP</b></div>
+      <div class="bar"><div class="fill" id="playerFill"></div></div>
+      <div class="sub" id="playerSub">Shield 0</div>
+    </div>
+  </div>
+
+  <div id="stealBanner">STEAL 1<small>take a card from the Keeper's vault — he loses it, and its suit becomes your MASK</small></div>
+  <div class="rowLabel">THE VAULT — <b>Keeper's face-up cards. Steal one; he plays the rest on you.</b></div>
+  <div class="cards" id="vaultRow"></div>
+
+  <div id="mid">
+    <div>
+      <div class="rowLabel">KEEPER'S HAND</div>
+      <div id="keeperHand"></div>
+    </div>
+    <div id="arrow">⬇<small>STOLEN CARD<br>GOES TO YOU</small></div>
+    <div id="maskBox">
+      <div class="bigIcon" id="maskIcon"></div>
+      <div id="maskText">NO MASK YET<small>steal a card — its suit becomes your mask</small></div>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <div class="rowLabel">YOUR HAND — <b>play up to 2 cards. Mask-matching cards hit ×2. A same-suit pair is a Stolen Set: +4.</b></div>
+  <div class="cards" id="handRow"></div>
+
+  <div id="bottomBar">
+    <div id="phaseText"></div>
+    <button class="act ghost" id="newGameBtn">NEW GAME</button>
+    <button class="act" id="endTurnBtn" disabled>END TURN ▸</button>
+  </div>
+</div>
+
+<div class="overlay" id="titleScreen">
+  <h1>SUIT <span>THIEF</span></h1>
+  <div class="tagline">Steal the suit. Wear the mask. Empty the vault.</div>
+  <div class="rules">
+    1. <b>STEAL 1</b> face-up vault card each turn — the Keeper loses it, its suit becomes your <b>MASK</b>.<br>
+    2. <b>PLAY up to 2</b> hand cards: mask-matching cards hit <b>×2</b>, a same-suit pair is a <b>Stolen Set +4</b>.<br>
+    3. The Keeper then plays the <b>remaining vault cards</b> on you. Drop him to 0 HP before he drops you.
+  </div>
+  <div class="suitChips" id="suitChips"></div>
+  <div class="diffRow">
+    <button data-diff="casual">CASUAL<small>Keeper 28 HP · gentle vault</small></button>
+    <button data-diff="keeper">KEEPER<small>Keeper 34 HP · the real heist</small></button>
+    <button data-diff="master">MASTER<small>Keeper 42 HP · vault-charged</small></button>
+  </div>
+  <div class="tagline" style="margin-top:18px;font-size:16px">Mouse, or keys: 1–3 steal · 1–9 / ←→ + Enter play · Space ends turn</div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <h2 id="endTitle">VAULT EMPTIED!</h2>
+  <div class="tagline" id="endText"></div>
+  <div class="rules" id="endStats" style="text-align:center"></div>
+  <div class="diffRow"><button id="againBtn">STEAL AGAIN<small>same difficulty, fresh vault</small></button>
+  <button id="menuBtn">TITLE<small>pick a difficulty</small></button></div>
+</div>
+
+<script>
+"use strict";
+/* ================= Suit Thief =================
+   Core loop: STEAL-DRAFT + MASK SUIT.
+   Every turn you must steal 1 of the Keeper's 3 face-up vault cards
+   (denial: he loses it). The stolen suit becomes your Mask; matching
+   cards you play hit x2. A same-suit pair is a Stolen Set (+4).
+   The Keeper then plays the 2 vault cards you left him.            */
+
+const SUITS = {
+  Keys:    { color:"#e8a91c", verb:"SHIELD", blurb:"Keys = shield" },
+  Masks:   { color:"#9b5de5", verb:"DAMAGE", blurb:"Masks = damage" },
+  Coins:   { color:"#12b5a5", verb:"HEAL",   blurb:"Coins = heal" },
+  Daggers: { color:"#e63950", verb:"DAMAGE", blurb:"Daggers = damage" },
+};
+const SUIT_NAMES = Object.keys(SUITS);
+const DIFFS = {
+  casual: { keeperHp:28, charge:3, support:0, label:"Casual" },
+  keeper: { keeperHp:34, charge:4, support:1, label:"Keeper" },
+  master: { keeperHp:42, charge:5, support:1, label:"Master" },
+};
+const PLAYER_MAX = 30, SET_BONUS = 4;
+
+let rngState = (Date.now() % 2147483647) || 1;
+function rnd(){ rngState = (rngState * 48271) % 2147483647; return rngState / 2147483647; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+let G = null;         // game state
+let cursor = 0;       // keyboard cursor in hand
+let audioCtx = null;
+function beep(freq, dur, type){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "triangle"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur || 0.15));
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + (dur || 0.15));
+  }catch(e){ /* sound is optional */ }
+}
+
+function buildDeck(){
+  const d = [];
+  for(const s of SUIT_NAMES) for(let v=2; v<=5; v++) for(let c=0;c<2;c++) d.push({suit:s, value:v, locked:false});
+  return shuffle(d);
+}
+function drawCard(){
+  if(!G.deck.length){ G.deck = shuffle(G.discard.splice(0)); if(!G.deck.length) G.deck = buildDeck(); }
+  return G.deck.pop();
+}
+function newGame(diffKey){
+  const diff = DIFFS[diffKey] || DIFFS.keeper;
+  G = {
+    diffKey, diff, deck:[], discard:[], hand:[], vault:[], mask:null, phase:"steal",
+    playerHp:PLAYER_MAX, keeperHp:diff.keeperHp, keeperMax:diff.keeperHp,
+    shield:0, keeperShield:0, playsLeft:2, playedSuits:[], turn:1,
+    stolen:0, sets:0, biggestHit:0, log:[],
+  };
+  G.deck = buildDeck();
+  for(let i=0;i<4;i++) G.hand.push(drawCard());
+  for(let i=0;i<3;i++) G.vault.push(drawCard());
+  cursor = 0;
+  logLine("<b>Turn 1.</b> The vault is open. Steal a card!");
+  render();
+}
+function logLine(html){ G.log.unshift(html); G.log = G.log.slice(0,4); }
+
+/* ---- card math (single source of truth for previews + resolution) ---- */
+function cardEffect(card, isMask){
+  const v = card.value;
+  if(card.suit === "Daggers" || card.suit === "Masks")
+    return { kind:"damage", amount: isMask ? v*2 : v, label:(isMask ? v+" ×2 = "+(v*2) : ""+v) + " DAMAGE" };
+  if(card.suit === "Coins")
+    return { kind:"heal", amount: isMask ? v : Math.ceil(v/2), label:(isMask ? v+" HEAL (masked)" : ""+Math.ceil(v/2)+" HEAL") };
+  return { kind:"shield", amount: isMask ? v*2 : v, label:(isMask ? v+" ×2 = "+(v*2) : ""+v) + " SHIELD" };
+}
+function keeperEffect(card){
+  const v = card.value;
+  if(card.suit === "Daggers" || card.suit === "Masks")
+    return { kind:"damage", amount:v + G.diff.charge, label:"Keeper hits "+(v+G.diff.charge) };
+  if(card.suit === "Coins")
+    return { kind:"heal", amount:v + G.diff.support, label:"Keeper heals "+(v+G.diff.support) };
+  return { kind:"shield", amount:v + G.diff.support, label:"Keeper shield +"+(v+G.diff.support) };
+}
+function pairAvailable(card){
+  if(card.locked || G.phase !== "play" || G.playsLeft < 1) return false;
+  if(G.playedSuits.length === 1) return G.playedSuits[0] === card.suit;
+  return G.hand.some(c => c !== card && !c.locked && c.suit === card.suit);
+}
+function projectedDamage(){
+  if(!G || G.phase !== "play") return 0;
+  let best = 0;
+  const playable = G.hand.filter(c => !c.locked);
+  const dmgOf = c => { const e = cardEffect(c, c.suit === G.mask); return e.kind === "damage" ? e.amount : 0; };
+  for(let i=0;i<playable.length;i++){
+    best = Math.max(best, dmgOf(playable[i]));
+    for(let j=i+1;j<playable.length;j++){
+      let total = dmgOf(playable[i]) + dmgOf(playable[j]);
+      if(playable[i].suit === playable[j].suit) total += SET_BONUS;
+      best = Math.max(best, total);
+    }
+  }
+  return best;
+}
+
+/* ---- actions ---- */
+function steal(index){
+  if(!G || G.phase !== "steal" || !G.vault[index]) return;
+  const card = G.vault.splice(index, 1)[0];
+  card.locked = true;                       // just stolen: playable next turn
+  G.hand.push(card);
+  G.mask = card.suit; G.phase = "play"; G.playsLeft = 2; G.playedSuits = []; G.stolen++;
+  beep(880, 0.12); setTimeout(() => beep(1320, 0.14), 90);
+  logLine("You stole <b>"+card.value+" of "+card.suit+"</b> — MASK = <b>"+card.suit+"</b>. Matching cards hit ×2!");
+  render();
+}
+function playCard(index){
+  if(!G || G.phase !== "play" || G.playsLeft <= 0) return;
+  const card = G.hand[index];
+  if(!card || card.locked) return;
+  G.hand.splice(index, 1); G.discard.push(card);
+  const isMask = card.suit === G.mask;
+  const eff = cardEffect(card, isMask);
+  G.playedSuits.push(card.suit); G.playsLeft--;
+  let note = "";
+  if(eff.kind === "damage"){
+    let dmg = eff.amount;
+    if(G.playedSuits.length === 2 && G.playedSuits[0] === G.playedSuits[1]){
+      dmg += SET_BONUS; G.sets++; note = " <b>STOLEN SET +"+SET_BONUS+"!</b>";
+    }
+    const absorbed = Math.min(G.keeperShield, dmg);
+    G.keeperShield -= absorbed; G.keeperHp -= (dmg - absorbed);
+    G.biggestHit = Math.max(G.biggestHit, dmg);
+    beep(isMask ? 220 : 330, 0.18, "square");
+    logLine("You play <b>"+card.value+" of "+card.suit+"</b>"+(isMask?" (masked ×2)":"")+" — <b>"+dmg+" damage</b>."+note);
+  } else if(eff.kind === "heal"){
+    G.playerHp = Math.min(PLAYER_MAX, G.playerHp + eff.amount);
+    beep(660, 0.16); logLine("You play <b>"+card.value+" of Coins</b> — heal <b>"+eff.amount+"</b>.");
+  } else {
+    G.shield += eff.amount;
+    beep(520, 0.16); logLine("You play <b>"+card.value+" of Keys</b> — shield <b>+"+eff.amount+"</b>.");
+  }
+  if(G.keeperHp <= 0) return endGame(true);
+  render();
+}
+function endTurn(){
+  if(!G || G.phase !== "play") return;
+  G.phase = "keeper"; render();
+  const remaining = G.vault.splice(0);
+  let i = 0;
+  const step = () => {
+    if(i < remaining.length){
+      const card = remaining[i++]; G.discard.push(card);
+      const eff = keeperEffect(card);
+      if(eff.kind === "damage"){
+        const absorbed = Math.min(G.shield, eff.amount);
+        G.shield -= absorbed; G.playerHp -= (eff.amount - absorbed);
+        beep(160, 0.2, "sawtooth");
+        logLine("Keeper plays <b>"+card.value+" of "+card.suit+"</b> — <b>"+eff.amount+" damage</b>"+(absorbed?" ("+absorbed+" blocked)":"")+".");
+      } else if(eff.kind === "heal"){
+        G.keeperHp = Math.min(G.keeperMax, G.keeperHp + eff.amount);
+        logLine("Keeper plays <b>"+card.value+" of Coins</b> — heals <b>"+eff.amount+"</b>.");
+      } else {
+        G.keeperShield += eff.amount;
+        logLine("Keeper plays <b>"+card.value+" of Keys</b> — shield <b>+"+eff.amount+"</b>.");
+      }
+      render();
+      if(G.playerHp <= 0) return endGame(false);
+      setTimeout(step, 650);
+    } else {
+      G.turn++;
+      for(const c of G.hand) c.locked = false;
+      G.hand.push(drawCard());
+      G.vault = [drawCard(), drawCard(), drawCard()];
+      G.mask = null; G.phase = "steal"; G.playedSuits = [];
+      logLine("<b>Turn "+G.turn+".</b> Vault refilled — steal again!");
+      render();
+    }
+  };
+  setTimeout(step, 350);
+}
+function endGame(won){
+  G.phase = won ? "won" : "lost";
+  beep(won ? 1046 : 140, 0.5, won ? "triangle" : "sawtooth");
+  if(won) setTimeout(() => beep(1568, 0.5), 220);
+  document.getElementById("endTitle").textContent = won ? "VAULT EMPTIED!" : "CAUGHT IN THE VAULT";
+  document.getElementById("endTitle").style.color = won ? "#f2c14e" : "#e63950";
+  document.getElementById("endText").textContent = won
+    ? "The Keeper stares at his empty shelves. You slip out wearing his own suit as a mask."
+    : "The vault door slams. The Keeper keeps his cards — and yours.";
+  document.getElementById("endStats").innerHTML =
+    "Turns: <b>"+G.turn+"</b> &nbsp;·&nbsp; Cards stolen: <b>"+G.stolen+"</b> &nbsp;·&nbsp; Stolen Sets: <b>"+G.sets+
+    "</b> &nbsp;·&nbsp; Biggest hit: <b>"+G.biggestHit+"</b><br>Your HP: <b>"+Math.max(0,G.playerHp)+
+    "</b> &nbsp;·&nbsp; Keeper HP: <b>"+Math.max(0,G.keeperHp)+"</b> &nbsp;·&nbsp; Difficulty: <b>"+G.diff.label+"</b>";
+  document.getElementById("endScreen").classList.remove("hidden");
+  render();
+}
+
+/* ---- drawing ---- */
+function suitIcon(suit, size){
+  const c = SUITS[suit].color;
+  const paths = {
+    Keys: '<circle cx="34" cy="34" r="20" fill="none" stroke="'+c+'" stroke-width="11"/><rect x="46" y="46" width="42" height="13" rx="6" fill="'+c+'" transform="rotate(45 46 46)"/><rect x="72" y="58" width="12" height="20" rx="4" fill="'+c+'"/>',
+    Masks: '<path d="M8 30 Q50 8 92 30 Q88 74 50 92 Q12 74 8 30Z" fill="'+c+'"/><ellipse cx="34" cy="44" rx="10" ry="7" fill="#fff8e6"/><ellipse cx="66" cy="44" rx="10" ry="7" fill="#fff8e6"/><path d="M34 68 Q50 78 66 68" stroke="#fff8e6" stroke-width="6" fill="none" stroke-linecap="round"/>',
+    Coins: '<circle cx="50" cy="50" r="40" fill="'+c+'"/><circle cx="50" cy="50" r="29" fill="none" stroke="#fff8e6" stroke-width="6"/><text x="50" y="66" font-size="42" font-weight="900" text-anchor="middle" fill="#fff8e6">C</text>',
+    Daggers: '<path d="M50 4 L64 52 L50 66 L36 52Z" fill="'+c+'"/><rect x="28" y="66" width="44" height="10" rx="5" fill="#5b4636"/><rect x="44" y="76" width="12" height="20" rx="5" fill="#8a6a45"/>',
+  };
+  return '<svg viewBox="0 0 100 100" width="'+(size||44)+'" height="'+(size||44)+'" aria-hidden="true">'+paths[suit]+'</svg>';
+}
+function cardEl(card, opts){
+  const b = document.createElement("button");
+  b.className = "card " + card.suit + (opts.cls ? " " + opts.cls : "");
+  let badges = "";
+  if(opts.badge) badges += '<span class="badge">'+opts.badge+'</span>';
+  if(opts.setBadge) badges += '<span class="badge set">+'+SET_BONUS+' SET</span>';
+  if(card.locked) badges += '<span class="badge locked">STOLEN · NEXT TURN</span>';
+  b.innerHTML =
+    '<div class="val">'+card.value+'</div><div class="suitName">'+card.suit+'</div>'+
+    '<div class="icon">'+suitIcon(card.suit)+'</div>'+
+    '<div class="effect">'+opts.effect+'</div>'+
+    '<div class="keyHint">'+opts.hint+'</div>' + badges;
+  b.onclick = opts.onClick;
+  return b;
+}
+function render(){
+  if(!G) return;
+  document.getElementById("keeperHpText").textContent = Math.max(0,G.keeperHp)+" / "+G.keeperMax+" HP";
+  document.getElementById("playerHpText").textContent = Math.max(0,G.playerHp)+" / "+PLAYER_MAX+" HP";
+  document.getElementById("keeperFill").style.width = Math.max(0, G.keeperHp/G.keeperMax*100)+"%";
+  document.getElementById("playerFill").style.width = Math.max(0, G.playerHp/PLAYER_MAX*100)+"%";
+  const proj = projectedDamage();
+  const projEl = document.getElementById("keeperProj");
+  if(proj > 0 && G.keeperHp > 0){
+    const from = Math.max(0, (G.keeperHp - Math.max(0, proj - G.keeperShield)) / G.keeperMax * 100);
+    projEl.classList.remove("hidden");
+    projEl.style.left = from + "%";
+    projEl.style.width = Math.max(0, G.keeperHp/G.keeperMax*100 - from) + "%";
+  } else projEl.classList.add("hidden");
+  document.getElementById("keeperSub").innerHTML =
+    "Shield <b>"+G.keeperShield+"</b>" + (proj ? " · your best 2-card play threatens <b>−"+proj+" HP</b> (striped)" : " · steal a suit to threaten him");
+  document.getElementById("playerSub").innerHTML =
+    "Shield <b>"+G.shield+"</b> · Turn <b>"+G.turn+"</b> · Cards stolen <b>"+G.stolen+"</b>";
+
+  const banner = document.getElementById("stealBanner");
+  if(G.phase === "steal"){
+    banner.className = "pulsing";
+    banner.innerHTML = "⬇ STEAL 1 ⬇<small>take a card from the Keeper's vault — he loses it, and its suit becomes your MASK</small>";
+  } else {
+    banner.className = "done";
+    banner.innerHTML = G.phase === "play"
+      ? "STEAL 1 ✓ DONE — MASK = "+G.mask.toUpperCase()+", PLAY "+G.playsLeft+"<small>you took his "+G.mask+" card · mask-matching cards hit ×2 · same-suit pair = Stolen Set +"+SET_BONUS+"</small>"
+      : "THE KEEPER ANSWERS…<small>he plays the vault cards you left him</small>";
+  }
+
+  const vaultRow = document.getElementById("vaultRow");
+  vaultRow.innerHTML = "";
+  G.vault.forEach((card, i) => {
+    const eff = keeperEffect(card);
+    vaultRow.appendChild(cardEl(card, {
+      cls: G.phase === "steal" ? "stealable pulsing" : "",
+      effect: "If left: "+eff.label,
+      hint: G.phase === "steal" ? "press "+(i+1)+" / click to STEAL" : "Keeper will play this",
+      badge: G.phase === "steal" ? "STEAL ME" : "",
+      onClick: () => steal(i),
+    }));
+  });
+  if(!G.vault.length) vaultRow.innerHTML = '<div class="tagline">vault empty — Keeper is playing what you left him…</div>';
+
+  const keeperHand = document.getElementById("keeperHand");
+  keeperHand.innerHTML = "";
+  for(let i=0;i<3;i++){
+    const back = document.createElement("div");
+    back.className = "card back"; back.textContent = "⚿";
+    keeperHand.appendChild(back);
+  }
+
+  const maskIcon = document.getElementById("maskIcon");
+  const maskText = document.getElementById("maskText");
+  if(G.mask){
+    maskIcon.innerHTML = suitIcon(G.mask, 76);
+    maskIcon.className = "bigIcon floaty";
+    maskText.innerHTML = "MASK = "+G.mask.toUpperCase()+
+      "<small>your "+G.mask+" cards hit ×2 this turn — look for the ×2 badges</small>";
+    maskText.style.color = SUITS[G.mask].color;
+  } else {
+    maskIcon.innerHTML = suitIcon("Masks", 76);
+    maskIcon.className = "bigIcon";
+    maskText.innerHTML = "NO MASK YET<small>steal a card above — its suit becomes your mask</small>";
+    maskText.style.color = "";
+  }
+  document.getElementById("log").innerHTML = G.log.join("<br>");
+
+  const handRow = document.getElementById("handRow");
+  handRow.innerHTML = "";
+  G.hand.forEach((card, i) => {
+    const isMask = G.phase === "play" && card.suit === G.mask && !card.locked;
+    const eff = cardEffect(card, isMask);
+    handRow.appendChild(cardEl(card, {
+      cls: (isMask ? "masked" : "") + (card.locked ? " lockedCard" : "") + (i === cursor && G.phase === "play" ? " selected" : ""),
+      effect: eff.label,
+      hint: card.locked ? "just stolen — playable next turn" : (G.phase === "play" ? "press "+(i+1)+" / click to play" : "your card"),
+      badge: isMask ? (eff.kind==="heal" ? "MASKED HEAL "+eff.amount : card.value+" ×2 = "+eff.amount) : "",
+      setBadge: pairAvailable(card),
+      onClick: () => playCard(i),
+    }));
+  });
+
+  const phaseText = document.getElementById("phaseText");
+  phaseText.innerHTML =
+    G.phase === "steal" ? "① <b>STEAL</b> one vault card (keys 1–3). Deny the Keeper his best card!" :
+    G.phase === "play"  ? "② <b>PLAY</b> up to "+G.playsLeft+" card"+(G.playsLeft===1?"":"s")+" — ×2 mask hits and +"+SET_BONUS+" Stolen Sets win fast. Space = end turn." :
+    G.phase === "keeper" ? "③ Keeper plays the cards you left him…" : "";
+  document.getElementById("endTurnBtn").disabled = G.phase !== "play";
+}
+
+/* ---- input ---- */
+document.querySelectorAll("[data-diff]").forEach(btn => {
+  btn.onclick = () => {
+    document.getElementById("titleScreen").classList.add("hidden");
+    document.getElementById("endScreen").classList.add("hidden");
+    beep(740, 0.12); newGame(btn.dataset.diff);
+  };
+});
+document.getElementById("endTurnBtn").onclick = endTurn;
+document.getElementById("newGameBtn").onclick = () => {
+  document.getElementById("endScreen").classList.add("hidden");
+  document.getElementById("titleScreen").classList.remove("hidden");
+};
+document.getElementById("againBtn").onclick = () => {
+  document.getElementById("endScreen").classList.add("hidden"); newGame(G.diffKey);
+};
+document.getElementById("menuBtn").onclick = () => {
+  document.getElementById("endScreen").classList.add("hidden");
+  document.getElementById("titleScreen").classList.remove("hidden");
+};
+document.addEventListener("keydown", e => {
+  if(!document.getElementById("titleScreen").classList.contains("hidden")){
+    if(e.key === "1" || e.key === "Enter"){ document.querySelector('[data-diff="keeper"]').click(); }
+    return;
+  }
+  if(!G) return;
+  if(e.key >= "1" && e.key <= "9"){
+    const n = Number(e.key) - 1;
+    if(G.phase === "steal") steal(n); else if(G.phase === "play") playCard(n);
+  } else if(e.key === "ArrowLeft"){ cursor = Math.max(0, cursor - 1); render(); }
+  else if(e.key === "ArrowRight"){ cursor = Math.min(G.hand.length - 1, cursor + 1); render(); }
+  else if(e.key === "Enter" && G.phase === "play"){ playCard(cursor); }
+  else if(e.key === " "){ e.preventDefault(); endTurn(); }
+});
+
+/* suit chips on title */
+document.getElementById("suitChips").innerHTML = SUIT_NAMES.map(s =>
+  '<span class="chip" style="color:'+SUITS[s].color+'">'+suitIcon(s,30)+SUITS[s].blurb+'</span>').join("");
+
+/* ---- deterministic screenshot states: #title #table #win #loss ---- */
+function shotState(name){
+  rngState = 20261218;
+  document.getElementById("titleScreen").classList.add("hidden");
+  document.getElementById("endScreen").classList.add("hidden");
+  newGame("keeper");
+  if(name === "title"){
+    document.getElementById("titleScreen").classList.remove("hidden");
+  } else if(name === "table"){
+    /* mid-turn, just after stealing a 5 of Daggers: mask on, x2 + SET previews live */
+    G.turn = 3; G.playerHp = 24; G.keeperHp = 26; G.shield = 4; G.keeperShield = 0; G.stolen = 3; G.sets = 1;
+    G.vault = [{suit:"Coins",value:4,locked:false},{suit:"Keys",value:3,locked:false}];
+    G.hand = [
+      {suit:"Daggers",value:5,locked:false},
+      {suit:"Daggers",value:4,locked:false},
+      {suit:"Coins",value:5,locked:false},
+      {suit:"Keys",value:4,locked:false},
+      {suit:"Daggers",value:5,locked:true},
+    ];
+    G.mask = "Daggers"; G.phase = "play"; G.playsLeft = 2; G.playedSuits = [];
+    G.log = ["You stole <b>5 of Daggers</b> — MASK = <b>Daggers</b>. Matching cards hit ×2!",
+             "<b>Turn 3.</b> A Stolen Set is waiting in your hand…"];
+    render();
+  } else if(name === "win" || name === "loss"){
+    G.turn = 6; G.stolen = 6; G.sets = 2; G.biggestHit = 14;
+    if(name === "win"){ G.playerHp = 13; G.keeperHp = 0; } else { G.playerHp = 0; G.keeperHp = 9; }
+    G.vault = [{suit:"Masks",value:3,locked:false},{suit:"Coins",value:2,locked:false},{suit:"Keys",value:4,locked:false}];
+    G.hand = [{suit:"Daggers",value:5,locked:false},{suit:"Masks",value:4,locked:false},{suit:"Coins",value:3,locked:false}];
+    render(); endGame(name === "win");
+  }
+}
+const shot = (location.hash || "").replace("#","") || new URLSearchParams(location.search).get("shot");
+if(["title","table","win","loss"].includes(shot)) shotState(shot);
+else { rngState = 20261218; newGame("keeper"); }
+</script>
+</body>
+</html>
